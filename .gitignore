@@ -1,0 +1,7 @@
+node_modules/
+*.log
+
+.clasp.json
+배포 안내.md
+.claude/
+tools/out/

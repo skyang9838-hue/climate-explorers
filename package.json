@@ -1,0 +1,9 @@
+{
+  "name": "terra-climate-adventure",
+  "private": true,
+  "scripts": {
+    "preview": "python tools/build_theme.py && python tools/build_preview.py",
+    "test": "python tools/verify_text.py && python tools/build_theme.py && python tools/build_preview.py && node test/server.js && node test/rpg.js"
+  },
+  "devDependencies": { "playwright": "1.58.2" }
+}
