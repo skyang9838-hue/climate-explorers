@@ -1,0 +1,5 @@
+/* 테마 그림·글꼴. tools/build_web.py 가 만든다. 직접 고치지 말 것. */
+.theme-art{background-image:url("assets/img/theme-spirits.jpg");}
+.place-art{background-image:url("assets/img/theme-places.jpg");}
+.adventure-art{background-image:url("assets/img/theme-adventure.jpg");}
+@font-face{font-family:Pretendard;src:url("assets/fonts/PretendardVariable.woff2") format("woff2");font-weight:45 920;font-style:normal;font-display:swap;}

@@ -1,9 +1,15 @@
 {
-  "name": "terra-climate-adventure",
+  "name": "climate-explorers",
   "private": true,
+  "description": "기후 탐사대 — 6학년 사회 서·논술형 평가 게임. web/ = GitHub Pages 게임 화면, server/ = 사본 시트 Apps Script",
   "scripts": {
-    "preview": "python tools/build_theme.py && python tools/build_preview.py",
-    "test": "python tools/verify_text.py && python tools/build_theme.py && python tools/build_preview.py && node test/server.js && node test/rpg.js"
-  },
-  "devDependencies": { "playwright": "1.58.2" }
+    "build": "python tools/build_web.py",
+    "verify": "python tools/verify_text.py && python tools/build_web.py --check",
+    "serve": "python tools/serve_web.py",
+    "serve:api": "node test/local_server.js",
+    "test:server": "node test/server.test.js",
+    "test:web": "node test/web_play.js",
+    "test:local": "node test/local_play.js",
+    "test": "node test/run_all.js"
+  }
 }
