@@ -250,7 +250,7 @@ function hhmm(d) { return two(d.getHours()) + ":" + two(d.getMinutes()); }
 // 반 서버에 연결된 기록과 둘러보기 기록은 다른 칸에 둔다 (둘러보기에서 쓴 답이 실제 수업 답에 섞이지 않게)
 function lsKey() { return "terra-web:" + (CFG.API_URL ? CFG.SID || "api" : "preview") + ":" + S.ban + ":" + S.num; }
 function lsSave() {
-  try { window.localStorage.setItem(lsKey(), JSON.stringify({answers:S.answers, pending:S.dirty, base:S.base, sent:S.sent || null})); } catch (e) {}
+  try { window.localStorage.setItem(lsKey(), JSON.stringify({answers:S.answers, pending:S.dirty, base:S.base, sent:S.sent || []})); } catch (e) {}
 }
 function lsLoad() {
   try {
@@ -394,7 +394,8 @@ function save(isFinal, done) {
   var seq = SESSION + ":" + (++saveSeq);   // 다시 보내기(같은 내용)는 같은 번호
   if (!S.row) { if (done) done(false); return; }
   S.saving = true; renderSaveState();
-  S.sent = snapshot; lsSave();   // 응답을 못 받아도 '서버에 갔을 수 있는 답'을 기억 → 다시 들어올 때 더 새 초안을 잃지 않게
+  // 응답을 못 받아도 '서버에 갔을 수 있는 답'들을 기억(성공 응답을 받을 때까지 쌓음) → 다시 들어올 때 더 새 초안을 잃지 않게
+  S.sent = (S.sent || []).concat([snapshot]).slice(-6); lsSave();
   var tries = 0;
   function attempt() {
     tries++;
@@ -405,10 +406,11 @@ function save(isFinal, done) {
         if (res && res.ok) {
           if (res.row) S.row = res.row;   // 서버가 줄을 다시 찾았으면 그 줄로
           if (res.at) S.base = res.at;    // stale(이미 처리된 다시 보내기)이면 서버의 지금 '마지막 저장' 시각
-          S.dirty = JSON.stringify(S.answers) !== JSON.stringify(snapshot); S.failed = false; lsSave();
+          S.dirty = JSON.stringify(S.answers) !== JSON.stringify(snapshot); S.failed = false; S.sent = []; lsSave();
           S.lastSavedAt = hhmm(new Date());
           if (isFinal) { S.submitted = true; S.submittedAt = res.at || stamp(new Date()); S.finalPending = false; }
-          hide("banner");
+          if (S.finalPending) showBanner("최종 제출이 아직 끝나지 않았어요. '다시 저장'을 누르면 다시 제출해요.");
+          else hide("banner");
         } else {
           S.failed = true; if (isFinal) S.finalPending = true; showBanner(res && res.msg);
         }
@@ -644,8 +646,10 @@ function digits(v) {
   return /^\d{1,2}$/.test(v) ? String(parseInt(v, 10)) : "";
 }
 
+var startTok = 0;
 function start() {
   if ($("btn-start").disabled) return;   // 연결 중에 Enter를 또 누르면(번호를 고쳐서) 앞 요청의 답과 새 번호가 섞인다
+  if (!$("ov-ask").classList.contains("hide")) return;   // '쓰던 기록이 있어요' 확인 창이 떠 있는 동안도 마찬가지
   var banText = trim($("in-ban").value);
   var numText = trim($("in-num").value);
   var err = $("start-err");
@@ -658,10 +662,12 @@ function start() {
   btn.disabled = true; btn.textContent = "기지와 연결 중…";
 
   S.ban = ban; S.num = num;
+  var tok = ++startTok;   // 더 나중에 시작한 시도가 있으면 이 응답은 버린다
   var tries = 0;
   function attempt() {
   tries++;
   SRV.register(ban, num, function (res) {
+    if (tok !== startTok) return;
     btn.disabled = false; btn.textContent = "탐사 시작";
     if (!res || !res.ok) {
       err.textContent = (res && res.msg) || "기지와 연결하지 못했습니다. 다시 눌러 주세요.";
@@ -673,7 +679,7 @@ function start() {
     if (fromServer.join("") || res.submitted) {
       ask(ban + "반 " + num + "번으로 쓰던 기록이 있어요",
           "내 반·번호가 맞나요? 내 번호가 아니면 '아니요'를 누르고 반·번호를 다시 적어 주세요.",
-          function () { enter(res, fromServer, serverAt); },
+          function () { if (tok === startTok) enter(res, fromServer, serverAt, ban, num); },
           function () {
             S.ban = ""; S.num = ""; S.row = 0;
             err.textContent = "반·번호를 다시 적고 탐사 시작을 눌러 주세요.";
@@ -682,8 +688,9 @@ function start() {
           ["네, 제 번호예요", "아니요"]);
       return;
     }
-    enter(res, fromServer, serverAt);
+    enter(res, fromServer, serverAt, ban, num);
   }, function () {
+    if (tok !== startTok) return;
     if (tries < 2) { setTimeout(attempt, 800); return; }   // 끊겼거나(20초) 연결 실패 → 한 번 더 보낸다
     btn.disabled = false; btn.textContent = "탐사 시작";
     err.textContent = CFG.SID_SHORT
@@ -694,8 +701,8 @@ function start() {
   attempt();
 }
 
-function enter(res, fromServer, serverAt) {
-  var ban = S.ban, num = S.num;
+function enter(res, fromServer, serverAt, ban, num) {
+  S.ban = ban; S.num = num;   // 이 응답을 받은 반·번호 (그 사이 칸을 고쳤어도 섞이지 않게)
   S.row = res.row;
   $("who-badge").textContent = ban + "반 " + num + "번";
   show("who-badge");
@@ -706,7 +713,8 @@ function enter(res, fromServer, serverAt) {
   // 또는 서버 답이 이 컴퓨터가 마지막으로 보낸 답과 같으면(저장은 됐는데 응답만 끊긴 경우) 그 뒤에 쓴 로컬 초안이 더 새 것이다.
   var pending = local && local.pending && Array.isArray(local.answers) &&
     ((local.base || "") === serverAt ||
-     (Array.isArray(local.sent) && JSON.stringify(normalizeAnswers(local.sent)) === JSON.stringify(fromServer)));
+     (!res.submitted && Array.isArray(local.sent) && local.sent.some(function (a) {
+        return Array.isArray(a) && JSON.stringify(normalizeAnswers(a)) === JSON.stringify(fromServer); })));
   S.answers = pending ? normalizeAnswers(local.answers) : fromServer;
   if (oldLocal) {
     var converted = normalizeAnswers(oldLocal);
@@ -808,7 +816,7 @@ function bind() {
   // 창을 닫거나 다른 곳으로 갈 때 저장 안 된 글을 한 번 보낸다 (응답은 못 받지만 서버는 쓴다)
   window.addEventListener("pagehide", function () {
     syncFromUI();
-    if (!S.dirty || !S.row || !CFG.API_URL || !navigator.sendBeacon) return;
+    if (!S.dirty || S.saving || !S.row || !CFG.API_URL || !navigator.sendBeacon) return;   // 오가는 저장(제출 포함)이 있으면 그걸 믿는다
     try {
       navigator.sendBeacon(CFG.API_URL, new Blob([JSON.stringify({
         action: "save", row: S.row, ban: S.ban, num: S.num, answers: S.answers.slice(), isFinal: false,
