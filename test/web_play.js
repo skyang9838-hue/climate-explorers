@@ -41,10 +41,12 @@ function serve() {
 
 // 가짜 반 서버 (server/Code.js 약속과 같은 모양). rows: "반/번호" → {row, answers, submitted, submittedAt}
 function fakeServer() {
-  const st = { rows: {}, reqs: [], hangFirst: 0 };
+  // failNext: 처리하지 않고 끊음 / dropReply: 처리(시트에 씀)는 하고 응답만 끊음 / delay: 응답을 늦춤(ms)
+  const st = { rows: {}, reqs: [], hangFirst: 0, failNext: 0, dropReply: 0, delay: 0, clock: 0 };
   st.handle = async (route) => {
     const req = route.request();
     if (st.hangFirst > 0) { st.hangFirst--; return; }   // 답하지 않는다 → 화면이 끊고 다시 보내야 한다
+    if (st.failNext > 0) { st.failNext--; return route.abort('failed'); }
     const body = JSON.parse(req.postData() || '{}');
     st.reqs.push({ body, ct: req.headers()['content-type'], method: req.method() });
     let out;
@@ -57,11 +59,13 @@ function fakeServer() {
       const r = st.rows[body.ban + '/' + body.num];
       if (!r || r.row !== body.row) out = { ok: false, msg: '등록되지 않은 번호예요.' };
       else {
-        r.answers = body.answers.slice(); r.savedAt = '2026-12-01 10:00';
+        r.answers = body.answers.slice(); r.savedAt = st.clock ? '2026-12-01 10:' + String(st.clock++).padStart(2, '0') : '2026-12-01 10:00';
         if (body.isFinal) { r.submitted = true; r.submittedAt = '2026-12-01 10:00'; }
         out = { ok: true, at: '2026-12-01 10:00', submitted: r.submitted, row: r.row };
       }
     } else out = { ok: false, msg: '알 수 없는 요청' };
+    if (st.delay) await new Promise((r) => setTimeout(r, st.delay));
+    if (st.dropReply > 0 && body.action === 'save') { st.dropReply--; return route.abort('failed'); }
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(out) });
   };
   return st;
@@ -130,12 +134,17 @@ async function playThrough(page, { ban, num, tag, widthCheck }) {
   const browser = await chromium.launch({ channel: process.env.PW_CHANNEL || 'chrome' });
   const errors = [];
   const google = [];
-  async function newPage(vp, extra) {
+  async function newPage(vp, extra, allowNetFail) {
     const ctx = await browser.newContext({ viewport: vp || { width: 1366, height: 768 } });
     if (extra) await extra(ctx);
     const page = await ctx.newPage();
     page.on('pageerror', (e) => errors.push(String(e)));
-    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    page.on('console', (m) => {
+      if (m.type() !== 'error') return;
+      // 5-2처럼 일부러 연결을 끊은 장면에서는 그 끊김(ERR_FAILED)만 봐준다. 다른 오류는 그대로 센다.
+      if (allowNetFail && /net::ERR_FAILED/.test(m.text())) return;
+      errors.push(m.text());
+    });
     page.on('request', (r) => { if (/script\.google/.test(r.url())) google.push(r.url()); });
     page.on('dialog', (d) => d.accept());
     return { ctx, page };
@@ -222,8 +231,8 @@ async function playThrough(page, { ban, num, tag, widthCheck }) {
     ok(regs.length === 1 && JSON.stringify(regs[0].body) === JSON.stringify({ action: 'register', ban: '4', num: '12' }), '?s: 첫 요청이 끊긴 뒤 다시 보낸 register {action,ban,num} 1건 도착');
     ok(fake.reqs.every((r) => r.method === 'POST' && /^text\/plain;charset=utf-8$/i.test(r.ct || '')), '?s: 모두 POST · Content-Type text/plain;charset=utf-8');
     const fin = saves.filter((r) => r.body.isFinal);
-    ok(saves.length >= 5 && saves.every((r) => r.body.row === 2 && r.body.answers.length === 5 && Object.keys(r.body).sort().join() === 'action,answers,ban,isFinal,num,row,seq'),
-      `?s: save ${saves.length}건 모두 {action,row,ban,num,answers[5],isFinal,seq}`);
+    ok(saves.length >= 5 && saves.every((r) => r.body.row === 2 && r.body.answers.length === 5 && Object.keys(r.body).sort().join() === 'action,answers,ban,base,isFinal,num,row,seq'),
+      `?s: save ${saves.length}건 모두 {action,row,ban,num,answers[5],isFinal,seq,base}`);
     const seqs = saves.map((r) => r.body.seq);
     const sess = seqs[0].split(':')[0];
     ok(seqs.every((q, i) => /^[A-Za-z0-9]{4,40}:\d+$/.test(q) && q.split(':')[0] === sess && (i === 0 || +q.split(':')[1] > +seqs[i - 1].split(':')[1])),
@@ -281,13 +290,116 @@ async function playThrough(page, { ban, num, tag, widthCheck }) {
         Object.defineProperty(window, 'CFG', { configurable: true, get() { return undefined; },
           set(v) { v.TIMEOUT_MS = 1500; Object.defineProperty(window, 'CFG', { value: v, writable: true, configurable: true }); } });
       });
-    });
+    }, true);
     await page.goto(base + '?s=' + sid);
     ok(!(await visible(page, '#preview-band')), `ID ${sid.length}자: 형식은 맞아 띠 없음`);
     await page.fill('#in-ban', '1'); await page.fill('#in-num', '1'); await page.click('#btn-start');
     await page.waitForFunction(() => document.getElementById('start-err').textContent.length > 0, null, { timeout: 15000 });
     const msg = await page.textContent('#start-err');
     ok(cut ? msg.indexOf('주소가 잘렸을 수 있어요') >= 0 : (msg.indexOf('잠시 뒤 다시') >= 0 && msg.indexOf('잘렸') < 0), `ID ${sid.length}자 연결 실패: "${msg}"`);
+    await ctx.close();
+  }
+
+  // 5-3) 12/8 Codex 지적으로 고친 것들 — 고치기 전 코드에서는 실패한다
+  const fastCfg = async (c, noBeacon) => {
+    await c.addInitScript((nb) => {
+      if (nb) Object.defineProperty(Navigator.prototype, 'sendBeacon', { configurable: true, value: undefined });
+      Object.defineProperty(window, 'CFG', { configurable: true, get() { return undefined; },
+        set(v) { v.TIMEOUT_MS = 1500; Object.defineProperty(window, 'CFG', { value: v, writable: true, configurable: true }); } });
+    }, !!noBeacon);
+  };
+  const toWriting = async (page) => {
+    await page.waitForSelector('#sc-brief:not(.hide)', { timeout: 15000 });
+    await page.click('#btn-brief'); await page.click('#btn-story-skip');
+    await page.waitForSelector('#writing:not(.hide)');
+  };
+  const saved = (page) => page.waitForFunction(() => !window.__app.S.saving && !window.__app.S.dirty, null, { timeout: 15000 });
+  // (가) 연결 중에 번호를 고쳐 Enter를 또 누름 → 앞 요청만 처리, 번호가 섞이지 않는다
+  {
+    const fake = fakeServer(); fake.delay = 1200;
+    const { ctx, page } = await newPage(null, async (c) => { await c.route('https://script.google.com/**', fake.handle); await fastCfg(c); });
+    await page.goto(base + '?s=' + SID);
+    await page.fill('#in-ban', '1'); await page.fill('#in-num', '7'); await page.press('#in-num', 'Enter');
+    await page.fill('#in-num', '8'); await page.press('#in-num', 'Enter');
+    await page.waitForSelector('#sc-brief:not(.hide)', { timeout: 15000 });
+    await page.waitForTimeout(1500);
+    const st = await page.evaluate(() => ({ num: window.__app.S.num, row: window.__app.S.row, badge: document.getElementById('who-badge').textContent }));
+    const regs = fake.reqs.filter((r) => r.body.action === 'register');
+    ok(regs.length === 1 && st.num === '7' && st.badge === '1반 7번' && st.row === fake.rows['1/7'].row,
+      `연결 중 Enter 두 번: 등록 ${regs.length}번, 화면 ${st.badge}·row ${st.row} (7번 줄 ${fake.rows['1/7'].row})`);
+    await ctx.close();
+  }
+  // (나) 최종 제출이 연결 실패 → 띠의 '다시 저장'은 다시 '제출'로 보낸다
+  {
+    const fake = fakeServer();
+    const { ctx, page } = await newPage(null, async (c) => { await c.route('https://script.google.com/**', fake.handle); await fastCfg(c); }, true);
+    await page.goto(base + '?s=' + SID);
+    await page.fill('#in-ban', '2'); await page.fill('#in-num', '3'); await page.click('#btn-start');
+    await page.waitForSelector('#sc-brief:not(.hide)', { timeout: 15000 });
+    await page.click('#btn-brief');
+    for (let st = 0; st < 5; st++) {
+      await page.waitForSelector('#sc-quest:not(.hide) #dialogue:not(.hide)');
+      await page.click('#btn-story-skip');
+      await page.fill('#q-answer', '제출 재시도 답 ' + (st + 1));
+      await page.click('#btn-next');
+      if (st < 3) { await page.waitForSelector('#ov-spirit:not(.hide)'); await page.click('#ov-spirit-ok'); }
+    }
+    await page.waitForSelector('#sc-review:not(.hide)');
+    await saved(page);
+    fake.failNext = 3;
+    await page.click('#btn-submit'); await page.click('#ov-ask-yes');
+    await page.waitForSelector('#banner:not(.hide)', { timeout: 15000 });
+    ok(!fake.rows['2/3'].submitted, '제출 실패: 서버는 아직 제출 안 됨');
+    await page.click('#banner-retry');
+    await page.waitForSelector('#sc-end:not(.hide)', { timeout: 15000 });
+    const last = fake.reqs.filter((r) => r.body.action === 'save').pop();
+    ok(fake.rows['2/3'].submitted && last.body.isFinal === true && await page.locator('#banner').evaluate((e) => e.classList.contains('hide')),
+      `제출 실패 뒤 다시 저장: 제출로 다시 보냄(isFinal ${last.body.isFinal}) → 서버 제출됨·엔딩·띠 사라짐`);
+    await ctx.close();
+  }
+  // (다) 저장은 서버에 갔는데 응답만 끊김 → 더 써 두고 새로고침 → 더 새 초안이 살아 있다
+  {
+    const fake = fakeServer(); fake.clock = 1;
+    const { ctx, page } = await newPage(null, async (c) => { await c.route('https://script.google.com/**', fake.handle); await fastCfg(c, true); }, true);
+    await page.goto(base + '?s=' + SID);
+    await page.fill('#in-ban', '3'); await page.fill('#in-num', '4'); await page.click('#btn-start');
+    await toWriting(page);
+    await page.fill('#q-answer', '첫 답'); await page.locator('#q-answer').blur(); await saved(page);
+    fake.dropReply = 3;
+    await page.fill('#q-answer', '둘째 답'); await page.locator('#q-answer').blur();
+    await page.waitForSelector('#banner:not(.hide)', { timeout: 15000 });
+    ok(fake.rows['3/4'].answers[0] === '둘째 답', '응답 끊김: 서버에는 둘째 답이 써짐');
+    await page.fill('#q-answer', '셋째 답 (아직 안 보냄)');
+    await page.reload();
+    await page.fill('#in-ban', '3'); await page.fill('#in-num', '4'); await page.click('#btn-start');
+    await page.waitForSelector('#ov-ask:not(.hide)', { timeout: 15000 }); await page.click('#ov-ask-yes');
+    await page.waitForSelector('#sc-quest:not(.hide)', { timeout: 15000 });
+    await page.click('#btn-story-skip');
+    const v = await page.inputValue('#q-answer');
+    ok(v === '셋째 답 (아직 안 보냄)', `응답 끊긴 뒤 다시 들어옴: 이 컴퓨터의 더 새 초안이 살아 있음 ("${v}")`);
+    await ctx.close();
+  }
+  // (라) 저장 전에 창을 떠남 → 떠나는 순간 한 번 보낸다(sendBeacon)
+  {
+    const fake = fakeServer();
+    const { ctx, page } = await newPage(null, async (c) => { await c.route('https://script.google.com/**', fake.handle); await fastCfg(c); });
+    await page.goto(base + '?s=' + SID);
+    await page.fill('#in-ban', '4'); await page.fill('#in-num', '5'); await page.click('#btn-start');
+    await toWriting(page);
+    await page.fill('#q-answer', '떠나기 직전 답');
+    // 진짜로 떠나면 Playwright가 그 뒤의 beacon 요청을 가로채지 못해, 떠날 때 오는 pagehide 사건을 그대로 일으킨다
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: false })));
+    for (let i = 0; i < 30 && fake.rows['4/5'].answers[0] !== '떠나기 직전 답'; i++) await new Promise((r) => setTimeout(r, 100));
+    const b = fake.reqs.filter((r) => r.body.action === 'save').pop();
+    ok(fake.rows['4/5'].answers[0] === '떠나기 직전 답' && b && /^text\/plain/.test(b.ct) && typeof b.body.seq === 'string',
+      `창을 떠날 때 저장 안 된 글을 보냄 (서버 1-(가) "${fake.rows['4/5'].answers[0]}")`);
+    await ctx.close();
+  }
+  // (마) 깨진 매개변수 이름(&%=1)이 붙어도 게임이 뜬다
+  {
+    const { ctx, page } = await newPage();
+    await page.goto(base + '?s=' + SID + '&%=1');
+    ok(await page.evaluate(() => !!(window.__app && window.__app.CFG.SID)), '깨진 매개변수 이름이 붙어도 설정이 읽힘');
     await ctx.close();
   }
 

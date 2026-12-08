@@ -10,7 +10,8 @@ var CFG = (function () {
   for (var i = 0; i < parts.length; i++) {
     if (!parts[i]) continue;
     var kv = parts[i].split("=");
-    var k = decodeURIComponent(kv[0].replace(/\+/g, " "));
+    var k = kv[0].replace(/\+/g, " ");
+    try { k = decodeURIComponent(k); } catch (e) {}   // &%=1 같은 깨진 이름 하나로 게임이 멈추지 않게
     var v = kv.length > 1 ? kv.slice(1).join("=") : "";
     try { v = decodeURIComponent(v.replace(/\+/g, " ")); } catch (e) {}
     if (!(k in q)) q[k] = v;

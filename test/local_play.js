@@ -165,6 +165,9 @@ const short = (s) => (typeof s === 'object' ? JSON.stringify(s) : String(s)).sli
     await page.evaluate(() => localStorage.clear());
     await page.reload();
     await enter(page, '5', '05');
+    await page.waitForSelector('#ov-ask:not(.hide)', { timeout: 15000 });
+    ok(/5반 5번으로 쓰던 기록이 있어요/.test(await page.textContent('#ov-ask-title')), '이어 쓰기: 서버에 쓴 기록이 있어 번호 확인 창이 뜸');
+    await page.click('#ov-ask-yes');
     await page.waitForSelector('#sc-quest:not(.hide)');
     ok(!(await page.locator('#sc-brief').isVisible()), '이어 쓰기: 브리핑을 건너뛰고 바로 탐사');
     await page.click('#btn-story-skip');
@@ -222,6 +225,8 @@ const short = (s) => (typeof s === 'object' ? JSON.stringify(s) : String(s)).sli
     await page.evaluate(() => localStorage.clear());
     await page.reload();
     await enter(page, '5', '5');
+    await page.waitForSelector('#ov-ask:not(.hide)', { timeout: 15000 });
+    await page.click('#ov-ask-yes');
     await page.waitForSelector('#sc-end:not(.hide)');
     const stamp = (await page.textContent('#end-stamp')).trim();
     ok(stamp.indexOf(r['최종 제출 시각']) >= 0, `제출 뒤 다시 들어옴: 바로 엔딩, "${stamp}"`);

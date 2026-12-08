@@ -286,6 +286,50 @@ section('늦게 도착한 옛 저장은 쓰지 않는다 (seq)·register의 save
   check(badSeq.ok && sh.row(2, 12)[11] === 'tabB9:1', '형식 틀린 seq는 무시(L에 쓰지 않음)');
   check(g.st.violations.length === 0, '락 위반 없음 ' + g.st.violations.join(', '));
 }
+/* ── 8-3. 제출한 줄을 다른 화면의 옛 저장이 덮지 않는다 (12/8 Codex 지적) ── */
+section('제출 뒤 다른 화면(옛 탭)의 늦은 작성중 저장은 거부·다시 들어온 화면의 고쳐 쓰기는 됨');
+{
+  const g = makeGas();
+  const sh = () => g.ss.getSheetByName('답안');
+  // 옛 탭 A: 등록하고 한 번 저장 (base = 그때 시각)
+  const rA = g.post({ action: 'register', ban: 2, num: 4 });
+  g.tick(60);
+  const a1 = g.post({ action: 'save', row: rA.row, ban: 2, num: 4, answers: A('A첫'), isFinal: false, seq: 'tabAA:1', base: rA.savedAt });
+  const baseA = a1.at;
+  // 새 탭 B: 다시 들어와(register) 고쳐서 최종 제출
+  g.tick(60);
+  const rB = g.post({ action: 'register', ban: 2, num: 4 });
+  check(rB.savedAt === baseA, 'B는 지금 마지막 저장 시각을 받는다 ' + rB.savedAt);
+  g.tick(60);
+  const b1 = g.post({ action: 'save', row: rB.row, ban: 2, num: 4, answers: A('B최종'), isFinal: true, seq: 'tabBB:1', base: rB.savedAt });
+  check(b1.ok && b1.submitted, 'B 최종 제출 ' + JSON.stringify(b1));
+  // 옛 탭 A의 늦은 자동 저장(그 뒤 바뀐 줄을 모름) → 거부, 시트는 B 답 그대로
+  g.tick(60);
+  const late = g.post({ action: 'save', row: rA.row, ban: 2, num: 4, answers: A('A옛'), isFinal: false, seq: 'tabAA:2', base: baseA });
+  let line = sh().row(2, 12);
+  check(late.ok === false && late.conflict === true && /다른 화면/.test(late.msg), '옛 탭 저장 거부 ' + JSON.stringify(late));
+  check(line[2] === 'B최종가' && line[7] === '제출완료' && line[11] === 'tabBB:1', '시트는 B의 제출 답 그대로 ' + JSON.stringify(line));
+  // B 자신은 제출 뒤 고쳐 쓰기가 된다 (같은 세션)
+  g.tick(60);
+  const b2 = g.post({ action: 'save', row: rB.row, ban: 2, num: 4, answers: A('B고침'), isFinal: false, seq: 'tabBB:2', base: b1.at });
+  check(b2.ok && sh().row(2, 12)[2] === 'B고침가' && sh().row(2, 12)[7] === '제출완료', 'B의 제출 뒤 고쳐 쓰기는 됨·상태 유지');
+  // 새 컴퓨터 C가 다시 들어와(register로 base를 받고) 고쳐 쓰기 → 됨
+  g.tick(60);
+  const rC = g.post({ action: 'register', ban: 2, num: 4 });
+  g.tick(60);
+  const c1 = g.post({ action: 'save', row: rC.row, ban: 2, num: 4, answers: A('C고침'), isFinal: false, seq: 'tabCC:1', base: rC.savedAt });
+  check(c1.ok && sh().row(2, 12)[2] === 'C고침가', '다시 들어온 다른 컴퓨터의 고쳐 쓰기는 됨 ' + JSON.stringify(c1));
+  // 옛 탭 A가 '다시 제출'(isFinal)을 누르면 그건 학생의 뜻이라 쓴다
+  g.tick(60);
+  const aFinal = g.post({ action: 'save', row: rA.row, ban: 2, num: 4, answers: A('A다시제출'), isFinal: true, seq: 'tabAA:3', base: baseA });
+  check(aFinal.ok && sh().row(2, 12)[2] === 'A다시제출가', '옛 탭의 다시 제출(학생이 누름)은 쓴다');
+  // 아직 제출 안 한 줄에서는 예전처럼 마지막 저장이 이긴다
+  const rD = g.post({ action: 'register', ban: 2, num: 9 });
+  g.tick(60);
+  g.post({ action: 'save', row: rD.row, ban: 2, num: 9, answers: A('D1'), isFinal: false, seq: 'tabD1:1', base: '' });
+  const d2 = g.post({ action: 'save', row: rD.row, ban: 2, num: 9, answers: A('D2'), isFinal: false, seq: 'tabD2:1', base: '' });
+  check(d2.ok && sh().row(3, 12)[2] === 'D2가', '제출 전 줄은 다른 화면 저장도 쓴다(바뀐 것 없음)');
+}
 {
   // L열이 없는 옛 탭(열 11개)에도 저장은 된다 — 순서 확인만 빠진다
   const g = makeGas();

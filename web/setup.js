@@ -4,7 +4,7 @@
 // COPY_URL 의 TEMPLATE_SHEET_ID 는 템플릿 시트를 만든 뒤 채운다(자리표시면 단추 옆에 "준비 중").
 (function () {
   'use strict';
-  var COPY_URL = 'https://docs.google.com/spreadsheets/d/TEMPLATE_SHEET_ID/copy';
+  var COPY_URL = 'https://docs.google.com/spreadsheets/d/13pojh-KRt8zKiikW6dSEe_cK-fkTlobSufV18CvpVdo/copy';
   var COPY_READY = COPY_URL.indexOf('TEMPLATE_SHEET_ID') < 0;
   var SID_RE = /^[A-Za-z0-9_-]{20,120}$/;
 

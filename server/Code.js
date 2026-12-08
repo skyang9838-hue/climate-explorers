@@ -293,6 +293,15 @@ function save_(b) {
 
   var curDone = norm_(cur[COL_STATUS - 1]) === ST_DONE;
   var seq = parseSeq_(b.seq);
+  // 이미 제출된 줄에, 다른 화면(세션)이 그 뒤 바뀐 줄을 모르고 보낸 작성중 저장 → 쓰지 않는다.
+  // (새 탭·다른 컴퓨터에서 제출한 뒤 옛 탭의 늦은 자동 저장이 제출한 답을 덮는 것을 막는다.
+  //  다시 들어와 등록한 화면은 base = 지금 '마지막 저장'이라 제출 뒤 고쳐 쓰기는 그대로 된다)
+  if (curDone && !b.isFinal && width === COL_SEQ && seq && typeof b.base === 'string') {
+    var owner = parseSeq_(txt_(cur[COL_SEQ - 1]));
+    if (owner && owner.s !== seq.s && b.base !== txt_(cur[COL_SAVED - 1])) {
+      return { ok: false, conflict: true, msg: '다른 화면에서 이미 최종 제출했어요. 이 창을 새로고침한 뒤 다시 들어와 주세요.' };
+    }
+  }
   if (width === COL_SEQ && seq) {
     var had = parseSeq_(txt_(cur[COL_SEQ - 1]));
     // 같은 화면이 먼저 보낸(더 옛) 저장이 늦게 도착함 → 쓰지 않는다. 그 사이 쓴 더 새 답을 지킨다
