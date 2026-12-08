@@ -114,7 +114,7 @@ var SRV = (function () {
       live: true,
       register: function (ban, num, ok, fail) { post({ action: "register", ban: ban, num: num }, ok, fail); },
       save: function (p, ok, fail) {
-        post({ action: "save", row: p.row, ban: p.ban, num: p.num, answers: p.answers, isFinal: !!p.isFinal, seq: p.seq }, ok, fail);
+        post({ action: "save", row: p.row, ban: p.ban, num: p.num, answers: p.answers, isFinal: !!p.isFinal, seq: p.seq, base: p.base || "" }, ok, fail);
       }
     };
   }
@@ -250,7 +250,7 @@ function hhmm(d) { return two(d.getHours()) + ":" + two(d.getMinutes()); }
 // 반 서버에 연결된 기록과 둘러보기 기록은 다른 칸에 둔다 (둘러보기에서 쓴 답이 실제 수업 답에 섞이지 않게)
 function lsKey() { return "terra-web:" + (CFG.API_URL ? CFG.SID || "api" : "preview") + ":" + S.ban + ":" + S.num; }
 function lsSave() {
-  try { window.localStorage.setItem(lsKey(), JSON.stringify({answers:S.answers, pending:S.dirty, base:S.base})); } catch (e) {}
+  try { window.localStorage.setItem(lsKey(), JSON.stringify({answers:S.answers, pending:S.dirty, base:S.base, sent:S.sent || null})); } catch (e) {}
 }
 function lsLoad() {
   try {
@@ -394,11 +394,12 @@ function save(isFinal, done) {
   var seq = SESSION + ":" + (++saveSeq);   // 다시 보내기(같은 내용)는 같은 번호
   if (!S.row) { if (done) done(false); return; }
   S.saving = true; renderSaveState();
+  S.sent = snapshot; lsSave();   // 응답을 못 받아도 '서버에 갔을 수 있는 답'을 기억 → 다시 들어올 때 더 새 초안을 잃지 않게
   var tries = 0;
   function attempt() {
     tries++;
     SRV.save(
-      { row: S.row, ban: S.ban, num: S.num, answers: snapshot, isFinal: !!isFinal, seq: seq },
+      { row: S.row, ban: S.ban, num: S.num, answers: snapshot, isFinal: !!isFinal, seq: seq, base: S.base },
       function (res) {
         S.saving = false;
         if (res && res.ok) {
@@ -406,10 +407,10 @@ function save(isFinal, done) {
           if (res.at) S.base = res.at;    // stale(이미 처리된 다시 보내기)이면 서버의 지금 '마지막 저장' 시각
           S.dirty = JSON.stringify(S.answers) !== JSON.stringify(snapshot); S.failed = false; lsSave();
           S.lastSavedAt = hhmm(new Date());
-          if (isFinal) { S.submitted = true; S.submittedAt = res.at || stamp(new Date()); }
+          if (isFinal) { S.submitted = true; S.submittedAt = res.at || stamp(new Date()); S.finalPending = false; }
           hide("banner");
         } else {
-          S.failed = true; showBanner(res && res.msg);
+          S.failed = true; if (isFinal) S.finalPending = true; showBanner(res && res.msg);
         }
         renderSaveState();
         if (done) done(!!(res && res.ok));
@@ -417,7 +418,7 @@ function save(isFinal, done) {
       },
       function () {
         if (tries < 3) { setTimeout(attempt, 700 * tries); return; }
-        S.saving = false; S.failed = true;
+        S.saving = false; S.failed = true; if (isFinal) S.finalPending = true;
         renderSaveState(); showBanner(null);
         if (done) done(false);
         drainSaveQueue();
@@ -644,6 +645,7 @@ function digits(v) {
 }
 
 function start() {
+  if ($("btn-start").disabled) return;   // 연결 중에 Enter를 또 누르면(번호를 고쳐서) 앞 요청의 답과 새 번호가 섞인다
   var banText = trim($("in-ban").value);
   var numText = trim($("in-num").value);
   var err = $("start-err");
@@ -701,7 +703,10 @@ function enter(res, fromServer, serverAt) {
   var oldLocal = Array.isArray(local) ? local : null;
   // 이 컴퓨터에 남은 '저장 안 된 글'은 서버가 그 뒤로 바뀌지 않았을 때만 되살린다.
   // (다른 컴퓨터에서 그 뒤에 저장·최종 제출했으면 서버 답이 더 새 것 — 옛 글로 덮으면 제출한 답이 지워진다)
-  var pending = local && local.pending && Array.isArray(local.answers) && (local.base || "") === serverAt;
+  // 또는 서버 답이 이 컴퓨터가 마지막으로 보낸 답과 같으면(저장은 됐는데 응답만 끊긴 경우) 그 뒤에 쓴 로컬 초안이 더 새 것이다.
+  var pending = local && local.pending && Array.isArray(local.answers) &&
+    ((local.base || "") === serverAt ||
+     (Array.isArray(local.sent) && JSON.stringify(normalizeAnswers(local.sent)) === JSON.stringify(fromServer)));
   S.answers = pending ? normalizeAnswers(local.answers) : fromServer;
   if (oldLocal) {
     var converted = normalizeAnswers(oldLocal);
@@ -777,7 +782,11 @@ function bind() {
   $("btn-prev").onclick = function () { if (S.stage > 0) goStage(S.stage - 1); };
   $("btn-rv-back").onclick = function () { goStage(4); };
   $("btn-submit").onclick = submit;
-  $("banner-retry").onclick = function () { save(false); };
+  // 최종 제출이 실패한 뒤 누르면 다시 '제출'로 보낸다 (작성중으로 저장되고 띠만 사라지면 안 된다)
+  $("banner-retry").onclick = function () {
+    if (S.finalPending) save(true, function (ok) { if (ok) renderEnd(); });
+    else save(false);
+  };
   $("ov-zoom").onclick = closeZoom;
 
   var ta = $("q-answer");
@@ -794,7 +803,19 @@ function bind() {
 
   window.onbeforeunload = function () {
     if (S.row && !S.submitted) return "아직 최종 제출을 하지 않았습니다.";
+    if (S.row && (S.dirty || S.saving)) return "아직 저장하지 않은 글이 있습니다.";
   };
+  // 창을 닫거나 다른 곳으로 갈 때 저장 안 된 글을 한 번 보낸다 (응답은 못 받지만 서버는 쓴다)
+  window.addEventListener("pagehide", function () {
+    syncFromUI();
+    if (!S.dirty || !S.row || !CFG.API_URL || !navigator.sendBeacon) return;
+    try {
+      navigator.sendBeacon(CFG.API_URL, new Blob([JSON.stringify({
+        action: "save", row: S.row, ban: S.ban, num: S.num, answers: S.answers.slice(), isFinal: false,
+        seq: SESSION + ":" + (++saveSeq), base: S.base
+      })], { type: "text/plain;charset=utf-8" }));
+    } catch (e) {}
+  });
 
   $("brandmark").innerHTML =
     '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">' +
