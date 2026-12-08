@@ -66,13 +66,14 @@ function doGet(e) {
 function welcomePage_(id, dev) {
   var game = GAME_BASE + '?s=' + id;
   var css = 'html,body{margin:0;min-height:100%}' +
-    'body{min-height:100vh;background:#102b34 linear-gradient(180deg,#205664 0%,#102b34 55%,#0b1f25 100%) fixed;' +
+    // 꼬꼬 완료 화면처럼 밝은 그림 배경 (게임 시작 화면의 세 정령 그림, Pages에서 불러옴). 12/8 사용자: 어두운 바탕이 탁함
+    'body{min-height:100vh;background:#cfe8f2 url(' + GAME_BASE + 'assets/img/theme-spirits.jpg) center 30%/cover no-repeat fixed;' +
     'font-family:Pretendard,"Malgun Gothic",sans-serif;color:#142f39;text-align:center}' +
     'main{padding:22px 16px 24px}' +
-    '.badge{display:inline-flex;align-items:center;gap:8px;margin:0 0 10px;padding:6px 14px;border:1px solid #93b0ac;border-radius:999px;color:#e7f4e9;font-size:14px;font-weight:700}' +
+    '.badge{display:inline-flex;align-items:center;gap:8px;margin:0 0 10px;padding:6px 14px;border-radius:999px;background:rgba(16,43,52,.72);color:#fff;font-size:14px;font-weight:700}' +
     '.badge i{width:9px;height:9px;border-radius:50%;background:#efae34;display:inline-block}' +
-    'h1{margin:0 0 16px;line-height:1.2;font-size:clamp(34px,6vw,54px);font-weight:800;color:#fffdf2;letter-spacing:1px;text-shadow:0 4px 0 #0b1f25}' +
-    '.card{box-sizing:border-box;width:min(660px,100%);margin:0 auto;padding:18px 22px 14px;background:#fffdf2;border:2px solid #e7dba7;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.35)}' +
+    'h1{margin:0 0 16px;line-height:1.2;font-size:clamp(34px,6vw,54px);font-weight:800;color:#fff;letter-spacing:1px;text-shadow:0 3px 0 #1f6b5a,0 0 3px #1f6b5a,0 6px 18px rgba(0,0,0,.35)}' +
+    '.card{box-sizing:border-box;width:min(660px,100%);margin:0 auto;padding:18px 22px 14px;background:rgba(255,255,255,.96);border-radius:20px;box-shadow:0 2px 6px rgba(0,0,0,.06),0 20px 50px rgba(0,0,0,.18)}' +
     'h2{margin:0 0 12px;font-size:23px;font-weight:800;color:#26704e}' +
     '.url{display:flex;gap:8px;margin-bottom:14px}' +
     'input{flex:1;min-width:0;font:inherit;font-size:14px;padding:10px 12px;border:2px solid #cfd9d2;border-radius:8px;background:#fff;color:#142f39}' +
@@ -94,7 +95,8 @@ function welcomePage_(id, dev) {
       '<li><b>② 학생에게</b>이 주소를 그대로 알려 주세요</li>' +
       '<li><b>③ 답안 보기</b>이 구글 시트의 「답안」 탭</li></ol>' +
       '<p class="fine">학생은 반·번호만 넣고 들어와요. 같은 반·번호로 다시 들어오면 쓰던 답이 이어져요.<br>' +
-      '학생 답은 선생님 구글 시트에만 저장돼요. 수업 전에 없는 반(예: 9반)으로 한 번 해 보세요.</p>';
+      '학생 답은 선생님 구글 시트에만 저장돼요. 수업 전에 없는 반(예: 9반)으로 한 번 해 보세요.<br>' +
+      '서·논술형 평가라 종이 평가지도 있어요: <a href="' + GAME_BASE + 'assets/paper/climate-test.pdf" target="_blank" rel="noopener">평가지 PDF 받기</a></p>';
   } else if (dev) {
     body = '<h2>테스트 주소로 열었어요</h2>' +
       '<p class="fine">지금 주소(/dev)는 선생님만 열 수 있어서 학생이 저장하지 못해요.<br>' +

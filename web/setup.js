@@ -1,6 +1,6 @@
 // 우리 반 게임 만들기 — 다른 선생님이 템플릿 시트 사본으로 자기 반 서버를 만드는 8단계 안내 (12/1).
 // 꼬꼬의 첫 출근(sahoe-seonsul) game/src/setup.js 를 독립 페이지로 옮김. 완료 화면은 server/Code.js doGet.
-// 캡처(assets/setup/*.png)는 일단 꼬꼬 설치 화면을 그대로 씀 — 기후 탐사대 템플릿 사본으로 다시 찍어 바꿀 것.
+// 캡처(assets/setup/*.png)는 꼬꼬 설치 화면에서 이름을 기후 탐사대로 바꾸고(i01·a1), 꼬꼬가 보이는 곳은 자르거나 흐림(a2·i03). i05는 기후판 완료 화면.
 // COPY_URL 의 TEMPLATE_SHEET_ID 는 템플릿 시트를 만든 뒤 채운다(자리표시면 단추 옆에 "준비 중").
 (function () {
   'use strict';
@@ -55,6 +55,11 @@
     '<p class="st-kicker"><span class="st-mk" aria-hidden="true">✦</span>기후 탐사대 · 6학년 사회 서·논술형</p>' +
     '<h1>우리 반 게임 만들기</h1>' +
     '<p class="st-sub">구글 계정 1개 · 코딩 없음 · 5분쯤 · 한 번만</p>' +
+    '<div class="st-info">' +
+      '<p><b>서·논술형 평가예요.</b> 3문항(기후 판단 · 위도와 기온 · 기후와 생활) — 학생은 문장으로 쓰고, 선생님은 시트에서 읽고 채점해요.</p>' +
+      '<p><b>종이 평가지도 있어요.</b> 문항·자료가 게임과 똑같아서, 기기가 모자라거나 인터넷이 끊기면 종이로 보면 돼요. ' +
+      '<a class="st-paper" href="assets/paper/climate-test.pdf" download="기후 탐사대 서논술형 평가지.pdf" target="_blank" rel="noopener">평가지 PDF 받기</a></p>' +
+    '</div>' +
     (isBadSid() ? '<p class="st-bad">주소가 잘린 것 같아요. 이미 만들었다면 우리 반 주소를 처음부터 끝까지 다시 붙여 넣어 주세요.</p>' : '') +
     '<ol class="st-dots">' + STEPS.map(function (s, i) {
       return '<li><button type="button" data-at="' + i + '" aria-label="' + (i + 1) + '단계 ' + s.title + '">' + (i + 1) + '</button></li>';
@@ -80,8 +85,8 @@
       '<p class="st-text">' + s.text + '</p>' +
       (s.action ? actionHtml() : '') +
       (s.note ? '<p class="st-note">' + s.note + '</p>' : '') + '</div>' +
-      '<a class="st-shot" href="assets/setup/' + s.img + '?v=1" target="_blank" rel="noopener" title="눌러서 크게 보기">' +
-      '<img src="assets/setup/' + s.img + '?v=1" alt="' + s.title + ' 화면"></a>';
+      '<a class="st-shot" href="assets/setup/' + s.img + '?v=2" target="_blank" rel="noopener" title="눌러서 크게 보기">' +
+      '<img src="assets/setup/' + s.img + '?v=2" alt="' + s.title + ' 화면"></a>';
     root.querySelectorAll('.st-dots button').forEach(function (b, i) {
       b.setAttribute('aria-current', i === at ? 'step' : 'false');
       b.classList.toggle('done', i < at);
