@@ -330,6 +330,18 @@ section('제출 뒤 다른 화면(옛 탭)의 늦은 작성중 저장은 거부�
   const d2 = g.post({ action: 'save', row: rD.row, ban: 2, num: 9, answers: A('D2'), isFinal: false, seq: 'tabD2:1', base: '' });
   check(d2.ok && sh().row(3, 12)[2] === 'D2가', '제출 전 줄은 다른 화면 저장도 쓴다(바뀐 것 없음)');
 }
+section('최종 제출이 더 새 저장(창 떠날 때 보낸 것 등)보다 늦게 오면 답은 두고 제출 상태만 남긴다');
+{
+  const g = makeGas();
+  const r = g.post({ action: 'register', ban: 5, num: 6 });
+  g.tick(60);
+  g.post({ action: 'save', row: r.row, ban: 5, num: 6, answers: A('새'), isFinal: false, seq: 'tabEE:3', base: '' });
+  g.tick(60);
+  const fin = g.post({ action: 'save', row: r.row, ban: 5, num: 6, answers: A('제출'), isFinal: true, seq: 'tabEE:2', base: '' });
+  const line = g.ss.getSheetByName('답안').row(2, 12);
+  check(fin.ok && fin.stale && fin.submitted && line[2] === '새가' && line[7] === '제출완료' && line[9] === '2026-12-01 09:32:00',
+    '늦은 최종 제출 → 답은 더 새 것 그대로, 상태 제출완료·제출 시각 ' + JSON.stringify(line));
+}
 {
   // L열이 없는 옛 탭(열 11개)에도 저장은 된다 — 순서 확인만 빠진다
   const g = makeGas();

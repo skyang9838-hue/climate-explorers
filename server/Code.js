@@ -306,6 +306,13 @@ function save_(b) {
     var had = parseSeq_(txt_(cur[COL_SEQ - 1]));
     // 같은 화면이 먼저 보낸(더 옛) 저장이 늦게 도착함 → 쓰지 않는다. 그 사이 쓴 더 새 답을 지킨다
     if (had && had.s === seq.s && seq.n <= had.n) {
+      // 늦게 온 것이 최종 제출이면 답은 그대로 두고(더 새 답이 이미 있음) 제출 상태만 남긴다
+      if (b.isFinal && !curDone) {
+        var at0 = now_();
+        sh.getRange(row, COL_STATUS, 1, 3).setValues([[ST_DONE, txt_(cur[COL_SAVED - 1]) || at0, at0]]);
+        SpreadsheetApp.flush();
+        return { ok: true, stale: true, at: txt_(cur[COL_SAVED - 1]) || at0, submitted: true, submittedAt: at0, row: row };
+      }
       return { ok: true, stale: true, at: txt_(cur[COL_SAVED - 1]), submitted: curDone, submittedAt: txt_(cur[COL_SUBMIT - 1]), row: row };
     }
   }

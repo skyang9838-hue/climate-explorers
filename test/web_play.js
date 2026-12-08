@@ -395,6 +395,69 @@ async function playThrough(page, { ban, num, tag, widthCheck }) {
       `창을 떠날 때 저장 안 된 글을 보냄 (서버 1-(가) "${fake.rows['4/5'].answers[0]}")`);
     await ctx.close();
   }
+  // (가-2) '쓰던 기록이 있어요' 확인 창이 뜬 채로 번호를 고쳐 Enter → 무시, 확인하면 7번 그대로
+  {
+    const fake = fakeServer();
+    fake.rows['1/7'] = { row: 2, answers: ['7번 답', '', '', '', ''], submitted: false, submittedAt: '', savedAt: '2026-12-01 09:00' };
+    fake.rows['1/8'] = { row: 3, answers: ['8번 답', '', '', '', ''], submitted: false, submittedAt: '', savedAt: '2026-12-01 09:00' };
+    const { ctx, page } = await newPage(null, async (c) => { await c.route('https://script.google.com/**', fake.handle); await fastCfg(c); });
+    await page.goto(base + '?s=' + SID);
+    await page.fill('#in-ban', '1'); await page.fill('#in-num', '7'); await page.press('#in-num', 'Enter');
+    await page.waitForSelector('#ov-ask:not(.hide)', { timeout: 15000 });
+    await page.fill('#in-num', '8', { force: true }); await page.press('#in-num', 'Enter');
+    await page.waitForTimeout(800);
+    await page.click('#ov-ask-yes');
+    await page.waitForSelector('#sc-quest:not(.hide)', { timeout: 15000 });
+    await page.click('#btn-story-skip');
+    const st = await page.evaluate(() => ({ num: window.__app.S.num, row: window.__app.S.row, v: document.getElementById('q-answer').value }));
+    const regs = fake.reqs.filter((r) => r.body.action === 'register').length;
+    ok(regs === 1 && st.num === '7' && st.row === 2 && st.v === '7번 답', `확인 창 중 Enter: 등록 ${regs}번, ${st.num}번·row ${st.row}·답 "${st.v}"`);
+    await ctx.close();
+  }
+  // (다-2) 응답이 끊긴 저장 뒤 다음 저장은 아예 못 감 → 다시 들어와도 더 새 초안이 살아 있다
+  {
+    const fake = fakeServer(); fake.clock = 1;
+    const { ctx, page } = await newPage(null, async (c) => { await c.route('https://script.google.com/**', fake.handle); await fastCfg(c, true); }, true);
+    await page.goto(base + '?s=' + SID);
+    await page.fill('#in-ban', '3'); await page.fill('#in-num', '5'); await page.click('#btn-start');
+    await toWriting(page);
+    await page.fill('#q-answer', '첫 답'); await page.locator('#q-answer').blur(); await saved(page);
+    fake.dropReply = 3;
+    await page.fill('#q-answer', '둘째 답'); await page.locator('#q-answer').blur();
+    await page.waitForSelector('#banner:not(.hide)', { timeout: 15000 });
+    fake.failNext = 3;
+    await page.fill('#q-answer', '셋째 답'); await page.locator('#q-answer').blur();   // 이 저장은 서버에 닿지 못한다
+    await page.waitForFunction(() => !window.__app.S.saving && window.__app.S.failed, null, { timeout: 15000 });
+    await page.fill('#q-answer', '넷째 답 (안 보냄)');
+    await page.reload();
+    await page.fill('#in-ban', '3'); await page.fill('#in-num', '5'); await page.click('#btn-start');
+    await page.waitForSelector('#ov-ask:not(.hide)', { timeout: 15000 }); await page.click('#ov-ask-yes');
+    await page.waitForSelector('#sc-quest:not(.hide)', { timeout: 15000 }); await page.click('#btn-story-skip');
+    const v = await page.inputValue('#q-answer');
+    ok(fake.rows['3/5'].answers[0] === '둘째 답' && v === '넷째 답 (안 보냄)', `응답 끊김 + 다음 저장 실패 뒤: 서버 "${fake.rows['3/5'].answers[0]}", 화면 "${v}"`);
+    await ctx.close();
+  }
+  // (다-3) 다른 기기에서 같은 답으로 최종 제출했으면, 이 컴퓨터의 옛 초안은 되살리지 않는다
+  {
+    const fake = fakeServer(); fake.clock = 1;
+    const { ctx, page } = await newPage(null, async (c) => { await c.route('https://script.google.com/**', fake.handle); await fastCfg(c, true); }, true);
+    await page.goto(base + '?s=' + SID);
+    await page.fill('#in-ban', '3'); await page.fill('#in-num', '6'); await page.click('#btn-start');
+    await toWriting(page);
+    await page.fill('#q-answer', '첫 답'); await page.locator('#q-answer').blur(); await saved(page);
+    fake.dropReply = 3;
+    await page.fill('#q-answer', '둘째 답'); await page.locator('#q-answer').blur();
+    await page.waitForSelector('#banner:not(.hide)', { timeout: 15000 });
+    await page.fill('#q-answer', '옛 초안');
+    const r = fake.rows['3/6']; r.submitted = true; r.submittedAt = '2026-12-01 11:00'; r.savedAt = '2026-12-01 11:00';   // 다른 기기가 '둘째 답' 그대로 제출
+    await page.reload();
+    await page.fill('#in-ban', '3'); await page.fill('#in-num', '6'); await page.click('#btn-start');
+    await page.waitForSelector('#ov-ask:not(.hide)', { timeout: 15000 }); await page.click('#ov-ask-yes');
+    await page.waitForSelector('#sc-end:not(.hide)', { timeout: 15000 });
+    const st = await page.evaluate(() => ({ a: window.__app.S.answers[0], dirty: window.__app.S.dirty }));
+    ok(st.a === '둘째 답' && !st.dirty, `다른 기기 제출 뒤 다시 들어옴: 서버 제출 답 "${st.a}", 옛 초안 안 살림`);
+    await ctx.close();
+  }
   // (마) 깨진 매개변수 이름(&%=1)이 붙어도 게임이 뜬다
   {
     const { ctx, page } = await newPage();
