@@ -732,13 +732,55 @@ function enter(res, fromServer, serverAt, ban, num) {
     S.maxStage = 5;
     goStage(0);
   } else {
-    hideAll(); show("sc-brief");
-    renderWorld(0, false, "base");
-    $("scene-title").textContent = "기지 테라 · 도착한 구조 신호";
-    $("chapter-kicker").textContent = "PROLOGUE";
-    $("chapter-title").textContent = "빛을 잃어버린 지도";
-    $("chapter-subtitle").textContent = "모험은 작은 구조 신호에서 시작되었다.";
+    // 처음 시작하는 학생: 다짐을 마친 뒤 브리핑 (이어 쓰기·제출한 학생에게는 안 나옴 — 꼬꼬와 같음)
+    hideAll();
+    showPledge(showBrief);
   }
+}
+
+function showBrief() {
+  hideAll(); show("sc-brief");
+  renderWorld(0, false, "base");
+  $("scene-title").textContent = "기지 테라 · 도착한 구조 신호";
+  $("chapter-kicker").textContent = "PROLOGUE";
+  $("chapter-title").textContent = "빛을 잃어버린 지도";
+  $("chapter-subtitle").textContent = "모험은 작은 구조 신호에서 시작되었다.";
+}
+
+/* 다짐: 안내 문장이 한 줄씩 → "혼자 생각해서 쓰겠습니다"를 똑같이 쳐야 시작. 붙여넣기 막음 (꼬꼬 showPledge를 옮김) */
+var PLEDGE_GOAL = "혼자생각해서쓰겠습니다";
+function showPledge(done) {
+  var box = $("pledge"), lines = box.querySelectorAll(".pl-lines p"), ask = box.querySelector(".pl-ask"), inp = $("pledge-in");
+  var finished = false, i;
+  for (i = 0; i < lines.length; i++) lines[i].classList.remove("on");
+  ask.classList.remove("on"); inp.value = ""; inp.classList.remove("bad"); delete box.dataset.ready;
+  box.classList.remove("hide");
+  var gap = typeof window.__pledgeMs === "number" ? window.__pledgeMs : 900;   // 시험에서만 줄인다
+  for (i = 0; i < lines.length; i++) (function (l, k) { setTimeout(function () { l.classList.add("on"); }, gap * 0.45 + k * gap); })(lines[i], i);
+  setTimeout(function () { ask.classList.add("on"); box.dataset.ready = "1"; inp.focus(); }, gap * 0.45 + lines.length * gap + gap * 0.3);
+  function block(e) { e.preventDefault(); }
+  function onBefore(e) { if (/^insertFrom(Paste|Drop)/.test(e.inputType || "")) e.preventDefault(); }
+  function onKey(e) {
+    if (e.key !== "Enter" || finished) return;
+    e.preventDefault();
+    if (inp.value.replace(/\s/g, "") === PLEDGE_GOAL) {
+      finished = true; inp.blur();
+      inp.removeEventListener("paste", block); inp.removeEventListener("drop", block);
+      inp.removeEventListener("beforeinput", onBefore); inp.removeEventListener("keydown", onKey);
+      box.classList.add("hide"); delete box.dataset.ready; done();
+    } else { inp.classList.remove("bad"); void inp.offsetWidth; inp.classList.add("bad"); }
+  }
+  box.onclick = function () { if (box.dataset.ready) inp.focus(); };
+  inp.addEventListener("paste", block); inp.addEventListener("drop", block);
+  inp.addEventListener("beforeinput", onBefore);
+  inp.addEventListener("keydown", onKey);
+}
+
+/* 평가 띠: 반·번호로 들어온 뒤, 시작·다짐·끝 화면이 아닐 때 (제출 뒤 '기록 다시 열기' 중에도 보인다) */
+function updBand() {
+  var on = !!S.row && $("sc-start").classList.contains("hide") && $("sc-end").classList.contains("hide") && $("pledge").classList.contains("hide");
+  $("eval-band").classList.toggle("hide", !on);
+  document.documentElement.classList.toggle("has-eval", on);
 }
 
 function next() {
@@ -814,6 +856,10 @@ function bind() {
     if (S.row && (S.dirty || S.saving)) return "아직 저장하지 않은 글이 있습니다.";
   };
   // 창을 닫거나 다른 곳으로 갈 때 저장 안 된 글을 한 번 보낸다 (응답은 못 받지만 서버는 쓴다)
+  if (window.MutationObserver) {
+    var mo = new MutationObserver(updBand);
+    ["sc-start", "sc-end", "pledge"].forEach(function (id) { mo.observe($(id), { attributes: true, attributeFilter: ["class"] }); });
+  }
   window.addEventListener("pagehide", function () {
     syncFromUI();
     if (!S.dirty || S.saving || !S.row || !CFG.API_URL || !navigator.sendBeacon) return;   // 오가는 저장(제출 포함)이 있으면 그걸 믿는다

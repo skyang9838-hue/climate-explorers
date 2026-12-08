@@ -16,3 +16,23 @@ main{position:relative;height:calc(100dvh - 56px - var(--bh));min-height:0;isola
 /* 웹판(GitHub Pages)에서 더한 것: 둘러보기 띠 · 선생님 링크 */
 html.has-band{--bh:34px}#preview-band{height:var(--bh);display:flex;align-items:center;justify-content:center;gap:12px;padding:0 12px;background:#f2e5b6;color:#163c42;font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden}#preview-band a{color:#205664;text-decoration:underline}#preview-band.bad{background:#fff0e4;color:#872620}#sc-start{padding-bottom:40px}.teacher-link{position:absolute;right:16px;bottom:10px;font-size:14px;color:#3f5b64;text-decoration:underline}.teacher-link:hover{color:#205664}
 @media(max-width:760px){html.has-band{--bh:52px}#preview-band{flex-direction:column;gap:2px;white-space:normal;text-align:center;font-size:14px;line-height:1.3}}
+
+/* 평가 띠 (꼬꼬와 같은 문구). 둘러보기 띠와 같이 맨 위 칸을 쓴다: 높이는 --bh 에 더한다 */
+html.has-eval{--bh:34px}html.has-band.has-eval{--bh:68px}
+#eval-band{height:34px;display:flex;align-items:center;justify-content:center;padding:0 12px;background:#c0392b;color:#fff;font-size:16px;font-weight:800;letter-spacing:-.01em;white-space:nowrap;overflow:hidden}
+@media(max-width:760px){html.has-eval{--bh:34px}html.has-band.has-eval{--bh:86px}#eval-band{font-size:13.5px}}
+/* 다짐 화면 (꼬꼬 판깔기) */
+#pledge{position:fixed;inset:0;z-index:90;background:#000;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(16px,3.5vh,36px);padding:0 6vw;font-family:var(--font);font-weight:700;overflow:auto}
+.pl-lines p{margin:0 0 clamp(8px,1.8vh,18px);font-size:clamp(20px,3vw,42px);line-height:1.4;text-align:center;word-break:keep-all;opacity:0;transform:translateY(12px);transition:opacity .8s ease,transform .8s ease}
+.pl-lines p.on{opacity:1;transform:none}
+.pl-ask{display:flex;flex-direction:column;align-items:center;gap:12px;opacity:0;visibility:hidden;transition:opacity .6s ease}
+.pl-ask.on{opacity:1;visibility:visible}
+.pl-guide{font-size:clamp(16px,1.7vw,24px);color:#dfe9e4;text-align:center;word-break:keep-all}
+.pl-goal{font-size:clamp(24px,3.4vw,48px);line-height:1.3;color:#142f39;background:#efae34;padding:.18em .7em;border-radius:14px;box-shadow:0 0 0 4px rgba(239,174,52,.25);text-align:center;word-break:keep-all}
+#pledge-in{width:min(560px,80vw);padding:10px 16px;font:inherit;font-size:clamp(20px,2.2vw,30px);text-align:center;color:#fff;background:#111;border:3px solid #4d6b63;border-radius:12px;outline:none}
+#pledge-in:focus{border-color:#efae34}
+#pledge-in.bad{border-color:#d64a3a;animation:plShake .4s ease}
+@keyframes plShake{0%,100%{transform:none}20%{transform:translateX(-10px)}40%{transform:translateX(9px)}60%{transform:translateX(-6px)}80%{transform:translateX(4px)}}
+.pl-key{font-size:14px;color:#9fb0aa}
+.pl-key .kbd{display:inline-block;padding:1px 7px;border-radius:5px;background:#dfe9e4;color:#142f39}
+@media(prefers-reduced-motion:reduce){.pl-lines p{transform:none;transition:opacity .2s}#pledge-in.bad{animation:none}}

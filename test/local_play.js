@@ -48,6 +48,13 @@ function serveWeb() {
 }
 
 const widthRows = [];   // [폭, 장면, 넘침 px]
+// 처음 시작하는 학생의 다짐 화면 통과 (문장 똑같이 치고 Enter)
+async function passPledge(page) {
+  await page.waitForSelector('#pledge .pl-ask.on', { timeout: 15000 });
+  await page.fill('#pledge-in', '혼자 생각해서 쓰겠습니다');
+  await page.press('#pledge-in', 'Enter');
+}
+
 async function measure(page, vw, scene) {
   const m = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, bw: document.body.scrollWidth, cw: document.documentElement.clientWidth }));
   const over = Math.max(m.sw, m.bw) - m.cw;
@@ -76,7 +83,7 @@ async function playThrough(page, { ban, num, tag, vw }) {
   const ans = answersFor(tag);
   await measure(page, vw, '시작'); await shot(page, `${tag}-시작`);
   await enter(page, ban, num);
-  await page.waitForSelector('#sc-brief:not(.hide)', { timeout: 15000 });
+  await passPledge(page); await page.waitForSelector('#sc-brief:not(.hide)', { timeout: 15000 });
   await measure(page, vw, '브리핑');
   await page.click('#btn-brief');
   for (let st = 0; st < 5; st++) {
@@ -116,6 +123,7 @@ const short = (s) => (typeof s === 'object' ? JSON.stringify(s) : String(s)).sli
   const errors = [];
   async function newPage(vp) {
     const ctx = await browser.newContext({ viewport: vp || { width: 1366, height: 768 } });
+    await ctx.addInitScript(() => { window.__pledgeMs = 0; });
     const page = await ctx.newPage();
     page.on('pageerror', (e) => errors.push(String(e)));
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -153,7 +161,7 @@ const short = (s) => (typeof s === 'object' ? JSON.stringify(s) : String(s)).sli
     const { ctx, page } = await newPage();
     await page.goto(game());
     await enter(page, '5', '5');
-    await page.waitForSelector('#sc-brief:not(.hide)');
+    await passPledge(page); await page.waitForSelector('#sc-brief:not(.hide)');
     await page.click('#btn-brief'); await page.click('#btn-story-skip');
     await page.fill('#q-answer', '첫 답: 덥고 비가 많다'); await page.locator('#q-answer').blur();
     await waitSaved(page);
@@ -252,7 +260,7 @@ const short = (s) => (typeof s === 'object' ? JSON.stringify(s) : String(s)).sli
     ok(await page.locator('#sc-start').isVisible(), `서버 꺼진 채 시작: 시작 화면에 머묾 ("${(await page.textContent('#start-err')).trim()}")`);
     await api.start();
     await page.click('#btn-start');
-    await page.waitForSelector('#sc-brief:not(.hide)', { timeout: 15000 });
+    await passPledge(page); await page.waitForSelector('#sc-brief:not(.hide)', { timeout: 15000 });
     ok(true, '서버 켠 뒤 다시 누르면 들어감');
     await noLeave(page);
     await ctx.close();

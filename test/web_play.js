@@ -71,6 +71,13 @@ function fakeServer() {
   return st;
 }
 
+// 처음 시작하는 학생의 다짐 화면 통과 (문장 똑같이 치고 Enter)
+async function passPledge(page) {
+  await page.waitForSelector('#pledge .pl-ask.on', { timeout: 15000 });
+  await page.fill('#pledge-in', '혼자 생각해서 쓰겠습니다');
+  await page.press('#pledge-in', 'Enter');
+}
+
 async function noHScroll(page, label) {
   const m = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth,
     bw: document.body.scrollWidth }));
@@ -93,7 +100,7 @@ async function playThrough(page, { ban, num, tag, widthCheck }) {
   await chk('시작');
   await page.fill('#in-ban', ban); await page.fill('#in-num', num);
   await page.click('#btn-start');
-  await page.waitForSelector('#sc-brief:not(.hide)', { timeout: 15000 });
+  await passPledge(page); await page.waitForSelector('#sc-brief:not(.hide)', { timeout: 15000 });
   ok(await page.locator('#who-badge').textContent() === `${nb}반 ${nn}번`, `${tag}: 위쪽 표시가 "${nb}반 ${nn}번"`);
   await chk('브리핑');
   await page.click('#btn-brief');
@@ -137,6 +144,7 @@ async function playThrough(page, { ban, num, tag, widthCheck }) {
   async function newPage(vp, extra, allowNetFail) {
     const ctx = await browser.newContext({ viewport: vp || { width: 1366, height: 768 } });
     if (extra) await extra(ctx);
+    await ctx.addInitScript(() => { window.__pledgeMs = 0; });
     const page = await ctx.newPage();
     page.on('pageerror', (e) => errors.push(String(e)));
     page.on('console', (m) => {
@@ -180,7 +188,7 @@ async function playThrough(page, { ban, num, tag, widthCheck }) {
       await page.evaluate(() => { window.onbeforeunload = null; });
       await page.reload();
       await page.fill('#in-ban', '3'); await page.fill('#in-num', '5'); await page.click('#btn-start');
-      await page.click('#btn-brief'); await page.click('#btn-story-skip');
+      await passPledge(page); await page.click('#btn-brief'); await page.click('#btn-story-skip');
       await page.fill('#q-answer', '쓰다 만 답'); await page.locator('#q-answer').blur();
       await page.waitForFunction(() => !window.__app.S.saving && !window.__app.S.dirty);
       await page.evaluate(() => { window.onbeforeunload = null; });
@@ -256,7 +264,7 @@ async function playThrough(page, { ban, num, tag, widthCheck }) {
     const { ctx, page } = await newPage();
     await page.goto(base);
     await page.fill('#in-ban', '5'); await page.fill('#in-num', '5'); await page.click('#btn-start');
-    await page.click('#btn-brief'); await page.click('#btn-story-skip');
+    await passPledge(page); await page.click('#btn-brief'); await page.click('#btn-story-skip');
     await page.evaluate(() => { window.__stub.okFalse = 1; });
     await page.fill('#q-answer', '거부될 답'); await page.locator('#q-answer').blur();
     await page.waitForSelector('#banner:not(.hide)');
@@ -309,7 +317,7 @@ async function playThrough(page, { ban, num, tag, widthCheck }) {
     }, !!noBeacon);
   };
   const toWriting = async (page) => {
-    await page.waitForSelector('#sc-brief:not(.hide)', { timeout: 15000 });
+    await passPledge(page); await page.waitForSelector('#sc-brief:not(.hide)', { timeout: 15000 });
     await page.click('#btn-brief'); await page.click('#btn-story-skip');
     await page.waitForSelector('#writing:not(.hide)');
   };
@@ -321,7 +329,7 @@ async function playThrough(page, { ban, num, tag, widthCheck }) {
     await page.goto(base + '?s=' + SID);
     await page.fill('#in-ban', '1'); await page.fill('#in-num', '7'); await page.press('#in-num', 'Enter');
     await page.fill('#in-num', '8'); await page.press('#in-num', 'Enter');
-    await page.waitForSelector('#sc-brief:not(.hide)', { timeout: 15000 });
+    await passPledge(page); await page.waitForSelector('#sc-brief:not(.hide)', { timeout: 15000 });
     await page.waitForTimeout(1500);
     const st = await page.evaluate(() => ({ num: window.__app.S.num, row: window.__app.S.row, badge: document.getElementById('who-badge').textContent }));
     const regs = fake.reqs.filter((r) => r.body.action === 'register');
@@ -335,7 +343,7 @@ async function playThrough(page, { ban, num, tag, widthCheck }) {
     const { ctx, page } = await newPage(null, async (c) => { await c.route('https://script.google.com/**', fake.handle); await fastCfg(c); }, true);
     await page.goto(base + '?s=' + SID);
     await page.fill('#in-ban', '2'); await page.fill('#in-num', '3'); await page.click('#btn-start');
-    await page.waitForSelector('#sc-brief:not(.hide)', { timeout: 15000 });
+    await passPledge(page); await page.waitForSelector('#sc-brief:not(.hide)', { timeout: 15000 });
     await page.click('#btn-brief');
     for (let st = 0; st < 5; st++) {
       await page.waitForSelector('#sc-quest:not(.hide) #dialogue:not(.hide)');
@@ -458,6 +466,69 @@ async function playThrough(page, { ban, num, tag, widthCheck }) {
     ok(st.a === '둘째 답' && !st.dirty, `다른 기기 제출 뒤 다시 들어옴: 서버 제출 답 "${st.a}", 옛 초안 안 살림`);
     await ctx.close();
   }
+  // (바) 다짐 화면·평가 띠 (꼬꼬와 같음)
+  {
+    const fake = fakeServer();
+    const { ctx, page } = await newPage(null, async (c) => { await c.route('https://script.google.com/**', fake.handle); await fastCfg(c); });
+    await page.goto(base + '?s=' + SID);
+    ok(!(await visible(page, '#eval-band')), '평가 띠: 시작 화면에서는 안 보임');
+    await page.fill('#in-ban', '7'); await page.fill('#in-num', '1'); await page.click('#btn-start');
+    await page.waitForSelector('#pledge .pl-ask.on', { timeout: 15000 });
+    const lines = await page.$$eval('#pledge .pl-lines p.on', (ps) => ps.map((p) => p.textContent));
+    ok(lines.length === 6 && lines[0] === '사회과 서·논술형 수행평가입니다.' && lines.includes('떠들면 0점 처리될 수 있습니다.') && lines.includes('종이 평가지도 준비되어 있습니다.'),
+      `다짐: 안내 6줄 (${lines.join(' / ')})`);
+    ok(!(await visible(page, '#eval-band')) && !(await visible(page, '#sc-brief')), '다짐 중: 평가 띠·브리핑 안 보임');
+    await page.fill('#pledge-in', '혼자 쓰겠습니다'); await page.press('#pledge-in', 'Enter');
+    ok(await visible(page, '#pledge') && await page.locator('#pledge-in').evaluate((e) => e.classList.contains('bad')), '다짐: 틀린 문장이면 안 넘어감(흔들림)');
+    await page.fill('#pledge-in', '');
+    await page.evaluate(() => { const i = document.getElementById('pledge-in'); const dt = new DataTransfer(); dt.setData('text/plain', '혼자 생각해서 쓰겠습니다');
+      i.focus(); i.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); });
+    ok(await page.inputValue('#pledge-in') === '', '다짐: 붙여넣기는 막힘');
+    await page.fill('#pledge-in', '혼자  생각해서 쓰겠습니다 '); await page.press('#pledge-in', 'Enter');
+    await page.waitForSelector('#sc-brief:not(.hide)', { timeout: 15000 });
+    ok(!(await visible(page, '#pledge')), '다짐: 똑같이 치면(띄어쓰기 무관) 브리핑으로');
+    const band = await page.textContent('#eval-band');
+    ok(await visible(page, '#eval-band') && band.trim() === '⚠ 이것은 평가입니다 · 떠들면 0점 처리될 수 있습니다', `평가 띠: 게임 중 보임 ("${band.trim()}")`);
+    await noHScroll(page, '평가 띠 1366');
+    await page.click('#btn-brief');
+    for (let st = 0; st < 5; st++) {
+      await page.waitForSelector('#sc-quest:not(.hide) #dialogue:not(.hide)');
+      await page.click('#btn-story-skip');
+      await page.fill('#q-answer', '띠 시험 ' + (st + 1));
+      await page.click('#btn-next');
+      if (st < 3) { await page.waitForSelector('#ov-spirit:not(.hide)'); await page.click('#ov-spirit-ok'); }
+    }
+    await page.waitForSelector('#sc-review:not(.hide)');
+    ok(await visible(page, '#eval-band'), '평가 띠: 검토 화면에서 보임');
+    await page.click('#btn-submit'); await page.click('#ov-ask-yes');
+    await page.waitForSelector('#sc-end:not(.hide)', { timeout: 15000 });
+    ok(!(await visible(page, '#eval-band')), '평가 띠: 제출 뒤 끝 화면에서는 숨김');
+    await page.click('#btn-reopen');
+    await page.waitForSelector('#sc-review:not(.hide)');
+    ok(await visible(page, '#eval-band'), '평가 띠: 기록 다시 열기 중에는 다시 보임');
+    // 다시 들어오면(이어 쓰기) 다짐은 안 나온다
+    await page.reload();
+    await page.fill('#in-ban', '7'); await page.fill('#in-num', '1'); await page.click('#btn-start');
+    await page.waitForSelector('#ov-ask:not(.hide)', { timeout: 15000 }); await page.click('#ov-ask-yes');
+    await page.waitForSelector('#sc-end:not(.hide)', { timeout: 15000 });
+    ok(!(await visible(page, '#pledge')), '다시 들어온 학생에게는 다짐이 안 나옴');
+    await ctx.close();
+  }
+  // (바-2) 폰 폭에서 다짐·띠가 넘치지 않는다
+  {
+    const { ctx, page } = await newPage({ width: 390, height: 844 });
+    await page.goto(base);
+    await page.fill('#in-ban', '8'); await page.fill('#in-num', '2'); await page.click('#btn-start');
+    await page.waitForSelector('#pledge .pl-ask.on', { timeout: 15000 });
+    await noHScroll(page, '다짐 390');
+    await shot(page, '다짐-390');
+    await passPledge(page); await page.waitForSelector('#sc-brief:not(.hide)');
+    const r = await page.locator('#eval-band').evaluate((e) => ({ sw: e.scrollWidth, cw: e.clientWidth }));
+    ok(r.sw <= r.cw, `평가 띠 390: 글이 잘리지 않음 (${r.sw}/${r.cw})`);
+    await noHScroll(page, '평가 띠 390');
+    await shot(page, '평가띠-390');
+    await ctx.close();
+  }
   // (마) 깨진 매개변수 이름(&%=1)이 붙어도 게임이 뜬다
   {
     const { ctx, page } = await newPage();
@@ -473,7 +544,7 @@ async function playThrough(page, { ban, num, tag, widthCheck }) {
     await page.goto(base + '?api=' + encodeURIComponent('http://localhost:9/exec'));
     ok(await page.evaluate(() => window.__app.CFG.API_URL === 'http://localhost:9/exec'), '?api: localhost 주소로 덮어씀');
     await page.fill('#in-ban', '6'); await page.fill('#in-num', '3'); await page.click('#btn-start');
-    await page.waitForSelector('#sc-brief:not(.hide)');
+    await passPledge(page); await page.waitForSelector('#sc-brief:not(.hide)');
     ok(fake.reqs.length === 1 && fake.reqs[0].body.action === 'register', '?api: 등록 요청이 localhost 가짜 서버로');
     await page.goto(base + '?api=' + encodeURIComponent('https://evil.example.com/exec'));
     ok(await page.evaluate(() => window.__app.CFG.API_URL === ''), '?api: localhost 아닌 주소는 무시');

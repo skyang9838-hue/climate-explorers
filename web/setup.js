@@ -55,11 +55,6 @@
     '<p class="st-kicker"><span class="st-mk" aria-hidden="true">✦</span>기후 탐사대 · 6학년 사회 서·논술형</p>' +
     '<h1>우리 반 게임 만들기</h1>' +
     '<p class="st-sub">구글 계정 1개 · 코딩 없음 · 5분쯤 · 한 번만</p>' +
-    '<div class="st-info">' +
-      '<p><b>서·논술형 평가예요.</b> 3문항(기후 판단 · 위도와 기온 · 기후와 생활) — 학생은 문장으로 쓰고, 선생님은 시트에서 읽고 채점해요.</p>' +
-      '<p><b>종이 평가지도 있어요.</b> 문항·자료가 게임과 똑같아서, 기기가 모자라거나 인터넷이 끊기면 종이로 보면 돼요. ' +
-      '<a class="st-paper" href="assets/paper/climate-test.pdf" download="기후 탐사대 서논술형 평가지.pdf" target="_blank" rel="noopener">평가지 PDF 받기</a></p>' +
-    '</div>' +
     (isBadSid() ? '<p class="st-bad">주소가 잘린 것 같아요. 이미 만들었다면 우리 반 주소를 처음부터 끝까지 다시 붙여 넣어 주세요.</p>' : '') +
     '<ol class="st-dots">' + STEPS.map(function (s, i) {
       return '<li><button type="button" data-at="' + i + '" aria-label="' + (i + 1) + '단계 ' + s.title + '">' + (i + 1) + '</button></li>';
@@ -72,7 +67,8 @@
     '<p>만든 시트 → <b>확장 프로그램 → Apps Script</b> → 오른쪽 위 <b>배포 → 배포 관리</b> → <b>웹 앱 URL</b>을 열면 우리 반 주소 화면이 다시 나와요.<br>' +
     '<b>새 배포</b>를 또 만들면 주소가 바뀌니, 이미 학생에게 준 주소가 있으면 배포 관리에서 찾으세요.<br>' +
     '답안은 그 시트의 <b>\'답안\'</b> 탭에서 바로 볼 수 있어요.</p></details>' +
-    '<div class="st-links"><a href="./">← 둘러보기(게임 화면)</a></div>' +
+    '<div class="st-links"><a href="./">← 둘러보기(게임 화면)</a>' +
+    '<a href="assets/paper/climate-test.pdf" download="기후 탐사대 서논술형 평가지.pdf" target="_blank" rel="noopener">종이 평가지 PDF 받기</a></div>' +
     '</div>';
 
   function $(q) { return root.querySelector(q); }

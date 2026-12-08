@@ -96,7 +96,7 @@ function welcomePage_(id, dev) {
       '<li><b>③ 답안 보기</b>이 구글 시트의 「답안」 탭</li></ol>' +
       '<p class="fine">학생은 반·번호만 넣고 들어와요. 같은 반·번호로 다시 들어오면 쓰던 답이 이어져요.<br>' +
       '학생 답은 선생님 구글 시트에만 저장돼요. 수업 전에 없는 반(예: 9반)으로 한 번 해 보세요.<br>' +
-      '서·논술형 평가라 종이 평가지도 있어요: <a href="' + GAME_BASE + 'assets/paper/climate-test.pdf" target="_blank" rel="noopener">평가지 PDF 받기</a></p>';
+      '<a href="' + GAME_BASE + 'assets/paper/climate-test.pdf" target="_blank" rel="noopener">종이 평가지 PDF 받기</a></p>';
   } else if (dev) {
     body = '<h2>테스트 주소로 열었어요</h2>' +
       '<p class="fine">지금 주소(/dev)는 선생님만 열 수 있어서 학생이 저장하지 못해요.<br>' +
